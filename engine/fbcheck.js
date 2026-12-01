@@ -51,8 +51,10 @@ const PHASH = path.join(__dirname, 'phash.py');
 
 const FB_SEARCHES_PER_DAY = 200;
 const FB_VISITS_PER_DAY = 400;
-const FB_DELAY_MS = 2500;
-const FB_DELAY_JITTER_MS = 1500;
+// v1.1.0 (2 Dec 2026 — owner: "is ko fast kar"): safe delay between FB
+// operations cut 2.5s → 1s (still one request at a time, still polite).
+const FB_DELAY_MS = 1000;
+const FB_DELAY_JITTER_MS = 500;
 const PHOTO_MATCH_DISTANCE = 10;
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
 
@@ -350,7 +352,9 @@ async function checkChannel(channel, opts = {}) {
   if (left.searches <= 0) {
     return done('Not checked', 'Daily Facebook search cap reached (200/day)', photo);
   }
-  const variants = nameVariants(name, handle);
+  // v1.1.0: Fast mode searches only the first name variant (1 search per
+  // channel instead of up to 3) — the serialised FB queue is the bottleneck.
+  const variants = nameVariants(name, handle).slice(0, mode === 'fast' ? 1 : 3);
   let candidates = [];
   let searchNote = '';
   for (const v of variants) {

@@ -46,7 +46,16 @@ const execFileAsync = promisify(execFile);
 const API = 'https://www.googleapis.com/youtube/v3';
 const HELPER = process.env.YOUTUBE_HELPER
   || path.join(__dirname, '..', '..', 'custom-connectors', 'custom.youtube-data-api', 'bin', 'yt.py');
-const CHANNEL_CONCURRENCY = 5;
+const CHANNEL_CONCURRENCY = 8;
+
+// FB phase cap (v1.1.0, 2 Dec 2026 — owner: "is ko fast kar"): the FB
+// checks share ONE serialized queue (safe delays in fbcheck.js), so 10
+// finalists can take minutes and the job sits at 85% looking stuck (the
+// Ai Cartoon job, 2 Dec). Bound the whole FB phase to 60s; channels whose
+// check has not finished by then get "Not checked (timed out)" and the
+// job completes with its YouTube data instead of hanging.
+const FB_PHASE_TIMEOUT_MS = 60000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Sync probe for engine selection: true when a credential answers. */
 function probe() {
@@ -291,15 +300,30 @@ async function run(db, job, params, onProgress) {
   const finalists = scored.slice(0, count);
 
   // 4) Await the Facebook + profile-photo checks that started in parallel
-  //    with the YouTube work. Channels that did not make the cut still had
-  //    their checks started; their promises settle harmlessly in the
-  //    background (results are discarded with the channel).
+  //    with the YouTube work — but BOUNDED (see FB_PHASE_TIMEOUT_MS above):
+  //    a slow FB queue must never hold the job at 85% again. Channels whose
+  //    check is still pending when the cap hits get "Not checked (timed
+  //    out)"; their promises keep settling harmlessly in the background.
+  //    Channels that did not make the cut still had their checks started;
+  //    their results are discarded with the channel.
   if (checkFacebook) {
-    const fbResults = await Promise.all(finalists.map((r) => r._fbPromise));
+    const settled = new Array(finalists.length).fill(null);
+    finalists.forEach((r, i) => {
+      r._fbPromise.then((v) => { settled[i] = v; }).catch(() => {});
+    });
+    await Promise.race([
+      Promise.all(finalists.map((r) => r._fbPromise)),
+      sleep(FB_PHASE_TIMEOUT_MS),
+    ]);
     for (let i = 0; i < finalists.length; i++) {
-      finalists[i].fb_status = fbResults[i].fb_status;
-      finalists[i].fb_detail = fbResults[i].fb_detail || '';
-      finalists[i].photo_match = fbResults[i].photo_match || '';
+      const v = settled[i] || {
+        fb_status: 'Not checked',
+        fb_detail: 'FB check timed out (too slow) — channel data is complete',
+        photo_match: 'unavailable: FB check timed out',
+      };
+      finalists[i].fb_status = v.fb_status;
+      finalists[i].fb_detail = v.fb_detail || '';
+      finalists[i].photo_match = v.photo_match || '';
     }
   }
 
