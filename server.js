@@ -70,10 +70,12 @@ app.post('/api/auth/activate', activateLimit, (req, res) => {
     const { key, device_id, device_label } = req.body || {};
     const { token, licence } = auth.activateLicence(key, device_id, device_label);
     auth.setCookie(res, auth.BUYER_COOKIE, token, auth.COOKIE_MAX_AGE);
-    return res.json({
-      ok: true,
-      licence: { plan: licence.plan, units_left: licence.units_left, expires_at: licence.expires_at },
-    });
+    // Return the FULL licence summary (not just plan/units_left/expires_at):
+    // the app falls back to this object when its follow-up /api/auth/me call
+    // fails, and a thin object made it display "0 used of 0" + "Devices
+    // allowed 0" (2 Dec 2026). Same shape as /api/auth/me, so the app parses
+    // it identically.
+    return res.json({ ok: true, licence });
   } catch (err) {
     return res.status(err.status || 400).json({ error: err.code || 'ACTIVATION_FAILED', message: err.message });
   }
