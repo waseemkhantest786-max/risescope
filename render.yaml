@@ -1,0 +1,21 @@
+# RiseScope — Render Blueprint (single free web service).
+# User website + admin web run on the SAME service and the SAME database
+# (licences must live in one store). The public site never links to the
+# admin panel: /admin.html is reachable only by typing its URL directly
+# (owner-only link). Set YOUTUBE_API_KEY in the Render dashboard after
+# the first deploy (owner copies it from Google Cloud Console).
+# NOTE (free tier): the SQLite database is ephemeral — it resets when the
+# service restarts or redeploys. Back up licences via the admin CSV export.
+services:
+  - type: web
+    name: risescope
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: YOUTUBE_API_KEY
+        sync: false

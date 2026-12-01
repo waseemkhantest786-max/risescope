@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — RiseScope</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/app.html">Rise<span>Scope</span></a>
+    <span class="badge hidden" data-demo-badge>Demo data</span>
+    <nav class="nav">
+      <a href="/app.html" data-page="app.html">Dashboard</a>
+      <a href="/research.html" data-page="research.html">New Research</a>
+      <a href="/jobs.html" data-page="jobs.html">Jobs</a>
+      <a href="/licence.html" data-page="licence.html">My licence</a>
+      <a href="#" data-logout>Log out</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1 style="margin-bottom:1rem">Dashboard</h1>
+  <div class="error" id="error" role="alert"></div>
+
+  <div class="grid cols-3" id="totals">
+    <div class="panel stat"><div class="num" id="stat-channels">—</div><div class="lbl">Channels researched</div></div>
+    <div class="panel stat"><div class="num" id="stat-fb-found">—</div><div class="lbl">Found on Facebook</div></div>
+    <div class="panel stat"><div class="num" id="stat-fb-not">—</div><div class="lbl">Not on Facebook</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Units this month</h2>
+    <div class="meter" id="usage-meter"><i style="width:0%"></i></div>
+    <p><b id="usage-text">—</b> <span class="muted" id="usage-sub"></span></p>
+    <p class="small" style="margin-top:.5rem">Units are spent when a research job finishes. The estimate is shown before you start any research.</p>
+    <div style="margin-top:1rem"><a class="btn" href="/research.html">Start new research</a>
+    <a class="btn secondary" href="/licence.html">My licence</a></div>
+  </div>
+
+  <div class="panel">
+    <h2>Best creators found</h2>
+    <p class="sub">Your highest-scoring channels across all research.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Channel</th><th>Handle</th><th class="num">Subscribers</th><th class="num">Posts / week</th><th class="num">Score</th></tr></thead>
+        <tbody id="best-body"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Recent jobs</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Topic</th><th>Status</th><th class="num">Channels</th><th class="num">Units</th><th>Created</th><th></th></tr></thead>
+        <tbody id="jobs-body"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <p style="margin-top:.8rem"><a href="/jobs.html">View all jobs →</a></p>
+  </div>
+</main>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var errorBox = document.getElementById('error');
+
+  function statusPill(status) {
+    return '<span class="status ' + RiseScope.esc(status || '') + '">' + RiseScope.esc(status || '—') + '</span>';
+  }
+
+  RiseScope.requireAuth().then(function () {
+    return RiseScope.api('/api/dashboard');
+  }).then(function (d) {
+    var totals = d.totals || {};
+    var usage = d.usage || {};
+    document.getElementById('stat-channels').textContent = RiseScope.fmtNum(totals.channels_researched);
+    document.getElementById('stat-fb-found').textContent = RiseScope.fmtNum(totals.fb_found);
+    document.getElementById('stat-fb-not').textContent = RiseScope.fmtNum(totals.fb_not_found);
+
+    var used = Number(usage.units_used || 0);
+    var monthly = Number(usage.units_monthly || 0);
+    var left = usage.units_left !== undefined ? Number(usage.units_left) : (monthly - used);
+    var pct = monthly > 0 ? Math.min(100, Math.round(used / monthly * 100)) : 0;
+    var meter = document.getElementById('usage-meter');
+    meter.querySelector('i').style.width = pct + '%';
+    meter.classList.toggle('low', pct >= 75 && pct < 95);
+    meter.classList.toggle('empty', pct >= 95);
+    document.getElementById('usage-text').textContent =
+      RiseScope.fmtNum(used) + ' used · ' + RiseScope.fmtNum(left) + ' left';
+    document.getElementById('usage-sub').textContent =
+      'of ' + RiseScope.fmtNum(monthly) + ' monthly units (' + pct + '% used)';
+
+    var best = d.best || [];
+    var bestBody = document.getElementById('best-body');
+    if (!best.length) {
+      bestBody.innerHTML = '<tr><td colspan="5" class="empty">No creators yet — <a href="/research.html">run your first research</a>.</td></tr>';
+    } else {
+      bestBody.innerHTML = best.map(function (c) {
+        return '<tr><td>' + RiseScope.esc(c.name) + '</td><td>' + RiseScope.esc(c.handle || '—') + '</td>' +
+          '<td class="num">' + RiseScope.fmtNum(c.subs) + '</td>' +
+          '<td class="num">' + (c.posts_per_week !== undefined ? Number(c.posts_per_week).toFixed(1) : '—') + '</td>' +
+          '<td class="num"><b>' + RiseScope.esc(c.score) + '</b></td></tr>';
+      }).join('');
+    }
+
+    var jobs = d.recent_jobs || [];
+    var jobsBody = document.getElementById('jobs-body');
+    if (!jobs.length) {
+      jobsBody.innerHTML = '<tr><td colspan="6" class="empty">No jobs yet.</td></tr>';
+    } else {
+      jobsBody.innerHTML = jobs.map(function (j) {
+        return '<tr><td>' + RiseScope.esc(j.topic) + '</td><td>' + statusPill(j.status) + '</td>' +
+          '<td class="num">' + RiseScope.fmtNum(j.channels_found) + '</td>' +
+          '<td class="num">' + RiseScope.fmtNum(j.units_cost) + '</td>' +
+          '<td>' + RiseScope.fmtDate(j.created_at) + '</td>' +
+          '<td>' + (j.status === 'done'
+            ? '<a href="/results.html?job=' + encodeURIComponent(j.id) + '">Results →</a>'
+            : '<a href="/jobs.html">View →</a>') + '</td></tr>';
+      }).join('');
+    }
+  }).catch(function (err) {
+    if (err.status !== 401) RiseScope.showError(errorBox, 'Could not load the dashboard: ' + (err.message || 'unknown error'));
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Research — RiseScope</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/app.html">Rise<span>Scope</span></a>
+    <span class="badge hidden" data-demo-badge>Demo data</span>
+    <nav class="nav">
+      <a href="/app.html" data-page="app.html">Dashboard</a>
+      <a href="/research.html" data-page="research.html">New Research</a>
+      <a href="/jobs.html" data-page="jobs.html">Jobs</a>
+      <a href="/licence.html" data-page="licence.html">My licence</a>
+      <a href="#" data-logout>Log out</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap narrow">
+  <h1 style="margin-bottom:1rem">New Research</h1>
+  <div class="error" id="error" role="alert"></div>
+  <div class="success" id="success" role="status"></div>
+
+  <form id="research-form" class="panel" novalidate>
+    <div class="field">
+      <label for="topic">Topic *</label>
+      <input id="topic" name="topic" type="text" required maxlength="120"
+             placeholder="e.g. camping" autocomplete="off">
+      <div class="hint">The niche to search — one topic per research.</div>
+    </div>
+
+    <div class="field">
+      <label for="extraKeywords">Extra keywords (optional)</label>
+      <input id="extraKeywords" name="extraKeywords" type="text" maxlength="300"
+             placeholder="e.g. tent setup, campfire cooking" autocomplete="off">
+      <div class="hint">Comma-separated. If left empty, 5 variants are generated from the topic automatically. Maximum 5 keywords are used.</div>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label for="minSubs">Min subscribers</label>
+        <input id="minSubs" name="minSubs" type="number" value="1000" min="300" step="100" required>
+        <div class="hint">Minimum 300.</div>
+      </div>
+      <div class="field">
+        <label for="maxSubs">Max subscribers</label>
+        <input id="maxSubs" name="maxSubs" type="number" value="50000" min="300" step="1000" required>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label for="postedDays">Posted in last (days)</label>
+        <input id="postedDays" name="postedDays" type="number" value="30" min="1" max="365" required>
+        <div class="hint">Only videos from this window are considered.</div>
+      </div>
+      <div class="field">
+        <label for="count">Channels to keep</label>
+        <select id="count" name="count">
+          <option value="5">5</option>
+          <option value="10" selected>10</option>
+          <option value="15">15</option>
+          <option value="20">20 (Fast only)</option>
+          <option value="25">25 (Fast only)</option>
+          <option value="30">30 (Fast only)</option>
+        </select>
+        <div class="hint">20, 25 or 30 channels force Fast mode.</div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label for="country">Country</label>
+        <select id="country" name="country">
+          <option value="" selected>Any country</option>
+          <option value="PK">Pakistan</option>
+          <option value="IN">India</option>
+          <option value="BD">Bangladesh</option>
+          <option value="AE">UAE</option>
+          <option value="SA">Saudi Arabia</option>
+          <option value="GB">UK</option>
+          <option value="US">US</option>
+          <option value="CA">Canada</option>
+          <option value="AU">Australia</option>
+          <option value="TR">Turkey</option>
+          <option value="EG">Egypt</option>
+          <option value="ID">Indonesia</option>
+          <option value="MY">Malaysia</option>
+          <option value="NG">Nigeria</option>
+          <option value="PH">Philippines</option>
+          <option value="DE">Germany</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="language">Language</label>
+        <select id="language" name="language">
+          <option value="" selected>Any language</option>
+          <option value="en">English</option>
+          <option value="ur">Urdu</option>
+          <option value="hi">Hindi</option>
+          <option value="ar">Arabic</option>
+          <option value="es">Spanish</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="check-row">
+      <input id="keepNoCountry" name="keepNoCountry" type="checkbox">
+      <label for="keepNoCountry">Also keep channels with no country listed</label>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label for="videoType">Video type</label>
+        <select id="videoType" name="videoType">
+          <option value="any" selected>Any</option>
+          <option value="shorts">Shorts</option>
+          <option value="long">Long videos</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="mode">Mode</label>
+        <select id="mode" name="mode">
+          <option value="deep" selected>Deep — more detail per channel</option>
+          <option value="fast">Fast — cheaper, quicker</option>
+        </select>
+        <div class="hint" id="mode-hint"></div>
+      </div>
+    </div>
+
+    <div class="check-row">
+      <input id="checkFacebook" name="checkFacebook" type="checkbox" checked>
+      <label for="checkFacebook">Check Facebook for each channel</label>
+    </div>
+
+    <div class="field">
+      <label>Live estimate</label>
+      <div class="estimate-box" id="estimate-box">Enter a topic to see the estimate.</div>
+    </div>
+
+    <button class="btn block" type="submit" id="submit-btn">Start research</button>
+    <p class="small" style="margin-top:.7rem">Units are deducted only when the job finishes successfully. If your balance is too low, you will see an error before anything starts.</p>
+  </form>
+</main>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var form = document.getElementById('research-form');
+  var errorBox = document.getElementById('error');
+  var successBox = document.getElementById('success');
+  var submitBtn = document.getElementById('submit-btn');
+  var estimateBox = document.getElementById('estimate-box');
+  var modeSelect = document.getElementById('mode');
+  var modeHint = document.getElementById('mode-hint');
+  var countSelect = document.getElementById('count');
+  var estimateTimer = null;
+  var lastEstimate = null;
+
+  function readForm() {
+    var topic = document.getElementById('topic').value.trim();
+    var extra = document.getElementById('extraKeywords').value
+      .split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    return {
+      topic: topic,
+      extraKeywords: document.getElementById('extraKeywords').value.trim(),
+      keywords: extra,
+      minSubs: parseInt(document.getElementById('minSubs').value, 10),
+      maxSubs: parseInt(document.getElementById('maxSubs').value, 10),
+      postedDays: parseInt(document.getElementById('postedDays').value, 10),
+      country: document.getElementById('country').value,
+      keepNoCountry: document.getElementById('keepNoCountry').checked,
+      language: document.getElementById('language').value,
+      count: parseInt(countSelect.value, 10),
+      videoType: document.getElementById('videoType').value,
+      mode: modeSelect.value,
+      checkFacebook: document.getElementById('checkFacebook').checked
+    };
+  }
+
+  // Count 20/25/30 forces Fast mode (contract rule).
+  function enforceFastMode() {
+    var count = parseInt(countSelect.value, 10);
+    if (count >= 20) {
+      modeSelect.value = 'fast';
+      modeSelect.disabled = true;
+      modeHint.textContent = 'Fast mode is forced for 20+ channels.';
+    } else {
+      modeSelect.disabled = false;
+      modeHint.textContent = '';
+    }
+  }
+
+  function validate(f) {
+    if (!f.topic) return 'Topic is required.';
+    if (isNaN(f.minSubs) || f.minSubs < 300) return 'Min subscribers must be at least 300.';
+    if (isNaN(f.maxSubs) || f.maxSubs < 300) return 'Max subscribers must be at least 300.';
+    if (f.minSubs > f.maxSubs) return 'Min subscribers cannot be larger than max subscribers.';
+    if (isNaN(f.postedDays) || f.postedDays < 1) return '“Posted in last (days)” must be at least 1.';
+    if ([5, 10, 15, 20, 25, 30].indexOf(f.count) === -1) return 'Channels to keep must be 5, 10, 15, 20, 25 or 30.';
+    if (f.count >= 20 && f.mode !== 'fast') return '20, 25 or 30 channels require Fast mode.';
+    return null;
+  }
+
+  function updateEstimate() {
+    var f = readForm();
+    if (!f.topic) {
+      estimateBox.textContent = 'Enter a topic to see the estimate.';
+      lastEstimate = null;
+      return;
+    }
+    var err = validate(f);
+    if (err) {
+      estimateBox.textContent = err;
+      lastEstimate = null;
+      return;
+    }
+    estimateBox.textContent = 'Estimating…';
+    RiseScope.api('/api/estimate', {
+      method: 'POST',
+      body: {
+        topic: f.topic,
+        keywords: f.keywords,
+        count: f.count,
+        mode: f.mode,
+        checkFacebook: f.checkFacebook
+      }
+    }).then(function (est) {
+      lastEstimate = est;
+      estimateBox.innerHTML =
+        'About <b>' + RiseScope.fmtNum(est.units_estimate) + ' units</b>' +
+        ' (range ' + RiseScope.fmtNum(est.units_min) + '–' + RiseScope.fmtNum(est.units_max) + ')' +
+        ' · ' + RiseScope.esc(est.keywords) + ' keywords' +
+        ' · <b>' + RiseScope.fmtNum(est.units_left) + ' units left</b> on your licence.';
+      if (est.units_left !== undefined && est.units_max > est.units_left) {
+        estimateBox.innerHTML += '<br><span style="color:#f59e0b">Your balance may not cover the maximum cost of this research.</span>';
+      }
+    }).catch(function (e) {
+      if (e.status !== 401) estimateBox.textContent = 'Could not estimate: ' + (e.message || 'unknown error');
+    });
+  }
+
+  function scheduleEstimate() {
+    clearTimeout(estimateTimer);
+    estimateTimer = setTimeout(updateEstimate, 400);
+  }
+
+  ['topic', 'extraKeywords', 'minSubs', 'maxSubs', 'postedDays', 'country',
+   'keepNoCountry', 'language', 'count', 'videoType', 'mode', 'checkFacebook'
+  ].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', function () {
+      if (id === 'count') enforceFastMode();
+      scheduleEstimate();
+    });
+  });
+  countSelect.addEventListener('change', enforceFastMode);
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    RiseScope.hideError(errorBox);
+    successBox.classList.remove('show');
+    var f = readForm();
+    var err = validate(f);
+    if (err) {
+      RiseScope.showError(errorBox, err);
+      return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Starting…';
+    // Send the full form exactly as the contract defines it.
+    RiseScope.api('/api/research', {
+      method: 'POST',
+      body: {
+        topic: f.topic,
+        extraKeywords: f.extraKeywords,
+        minSubs: f.minSubs,
+        maxSubs: f.maxSubs,
+        postedDays: f.postedDays,
+        country: f.country,
+        keepNoCountry: f.keepNoCountry,
+        language: f.language,
+        count: f.count,
+        videoType: f.videoType,
+        mode: f.mode,
+        checkFacebook: f.checkFacebook
+      }
+    }).then(function (data) {
+      successBox.textContent = 'Research started (job #' + data.job_id + '). Taking you to Jobs…';
+      successBox.classList.add('show');
+      window.location.href = '/jobs.html';
+    }).catch(function (e) {
+      if (e.status === 402 || (e.data && e.data.error === 'INSUFFICIENT_UNITS')) {
+        var left = e.data && e.data.units_left !== undefined ? RiseScope.fmtNum(e.data.units_left) : '—';
+        var need = e.data && e.data.units_needed !== undefined ? RiseScope.fmtNum(e.data.units_needed) : '—';
+        RiseScope.showError(errorBox, 'Not enough units: you have ' + left + ' left but this research may need up to ' + need + '. Reduce the channel count or switch to Fast mode.');
+      } else if (e.status !== 401) {
+        RiseScope.showError(errorBox, 'Could not start research: ' + (e.message || 'unknown error'));
+      }
+    }).then(function () {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Start research';
+    });
+  });
+
+  RiseScope.requireAuth().then(function () {
+    enforceFastMode();
+    updateEstimate();
+  }).catch(function () { /* requireAuth redirects on 401 */ });
+})();
+</script>
+</body>
+</html>

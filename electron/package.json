@@ -1,0 +1,1 @@
+{"description":"RiseScope desktop app — thin Electron wrapper around the RiseScope web app (same backend, same login/licence).","devDependencies":{"electron":"^45.5.0","electron-packager":"^17.1.2"},"main":"main.js","name":"risescope","private":true,"scripts":{"dist":"node scripts/build-win.js","start":"electron ."},"version":"1.0.0"}

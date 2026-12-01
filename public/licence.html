@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My licence — RiseScope</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/app.html">Rise<span>Scope</span></a>
+    <span class="badge hidden" data-demo-badge>Demo data</span>
+    <nav class="nav">
+      <a href="/app.html" data-page="app.html">Dashboard</a>
+      <a href="/research.html" data-page="research.html">New Research</a>
+      <a href="/jobs.html" data-page="jobs.html">Jobs</a>
+      <a href="/licence.html" data-page="licence.html">My licence</a>
+      <a href="#" data-logout>Log out</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1 style="margin-bottom:1rem">My licence</h1>
+  <div class="error" id="error" role="alert"></div>
+
+  <div class="panel">
+    <h2>Plan &amp; balance</h2>
+    <div class="grid cols-4" style="margin-top:1rem">
+      <div class="stat"><div class="num" id="plan-name" style="font-size:1.3rem">—</div><div class="lbl">Plan</div></div>
+      <div class="stat"><div class="num" id="units-used">—</div><div class="lbl">Units used this month</div></div>
+      <div class="stat"><div class="num" id="units-left">—</div><div class="lbl">Units left</div></div>
+      <div class="stat"><div class="num" id="expiry" style="font-size:1.3rem">—</div><div class="lbl">Expires</div></div>
+    </div>
+    <div class="meter" id="usage-meter" style="margin-top:1rem"><i style="width:0%"></i></div>
+    <p class="small" id="usage-sub"></p>
+    <p class="small" style="margin-top:.8rem">Need more units or a different plan? Message us on <a href="https://wa.me/923115254009">WhatsApp +92 311 5254009</a>.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Usage history</h2>
+    <p class="sub">Every research job that spent units, newest first.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Job</th><th class="num">Units</th></tr></thead>
+        <tbody id="usage-body"><tr><td colspan="3" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var errorBox = document.getElementById('error');
+
+  RiseScope.requireAuth().then(function (me) {
+    // /api/auth/me returns the licence summary; field names vary by backend
+    // version, so read defensively.
+    var lic = (me && me.licence) || me || {};
+    var plan = lic.plan || lic.plan_id || lic.plan_name || '—';
+    document.getElementById('plan-name').textContent = plan;
+    var used = Number(lic.units_used || 0);
+    var monthly = Number(lic.units_monthly || 0);
+    var left = lic.units_left !== undefined ? Number(lic.units_left) : (monthly - used);
+    document.getElementById('units-used').textContent = RiseScope.fmtNum(used);
+    document.getElementById('units-left').textContent = RiseScope.fmtNum(left);
+    document.getElementById('expiry').textContent =
+      lic.expires_at ? RiseScope.fmtDateOnly(lic.expires_at) : 'Never';
+    var pct = monthly > 0 ? Math.min(100, Math.round(used / monthly * 100)) : 0;
+    var meter = document.getElementById('usage-meter');
+    meter.querySelector('i').style.width = pct + '%';
+    meter.classList.toggle('low', pct >= 75 && pct < 95);
+    meter.classList.toggle('empty', pct >= 95);
+    document.getElementById('usage-sub').textContent =
+      RiseScope.fmtNum(used) + ' of ' + RiseScope.fmtNum(monthly) + ' monthly units used (' + pct + '%).' +
+      (lic.units_reset_at ? ' Units reset on ' + RiseScope.fmtDateOnly(lic.units_reset_at) + '.' : '');
+
+    return RiseScope.api('/api/me/usage');
+  }).then(function (data) {
+    var rows = Array.isArray(data) ? data : (data.usage || data.rows || []);
+    var body = document.getElementById('usage-body');
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="3" class="empty">No usage yet — units appear here after your first research finishes.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (u) {
+      return '<tr><td>' + RiseScope.fmtDate(u.created_at) + '</td>' +
+        '<td>' + (u.job_id ? 'Job #' + RiseScope.esc(u.job_id) : '—') + '</td>' +
+        '<td class="num">' + RiseScope.fmtNum(u.units) + '</td></tr>';
+    }).join('');
+  }).catch(function (err) {
+    if (err.status !== 401) RiseScope.showError(errorBox, 'Could not load licence details: ' + (err.message || 'unknown error'));
+  });
+})();
+</script>
+</body>
+</html>

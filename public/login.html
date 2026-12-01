@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in — RiseScope</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/index.html">Rise<span>Scope</span></a>
+    <span class="badge hidden" data-demo-badge>Demo data</span>
+    <nav class="nav">
+      <a href="/index.html">Home</a>
+      <a href="/index.html#pricing">Pricing</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap narrow">
+  <div class="panel">
+    <h1>Log in with your licence key</h1>
+    <p class="sub">Paste the key we sent you on WhatsApp. It stays active on this device until you log out.</p>
+    <div class="error" id="error" role="alert"></div>
+    <div class="success" id="success" role="status"></div>
+    <form id="login-form" novalidate>
+      <div class="field">
+        <label for="key">Licence key</label>
+        <input id="key" name="key" type="text" autocomplete="off" autocapitalize="characters"
+               placeholder="XXXX-XXXX-XXXX-XXXX" required maxlength="64">
+        <div class="hint">Example format: <kbd>XXXX-XXXX-XXXX-XXXX</kbd>. Letters and digits only — dashes are added automatically.</div>
+      </div>
+      <div class="field">
+        <label for="device_label">This device (optional)</label>
+        <input id="device_label" name="device_label" type="text" autocomplete="off"
+               placeholder="e.g. My laptop" maxlength="80">
+        <div class="hint">A friendly name so you can recognise this device later. One licence works on up to 2 devices.</div>
+      </div>
+      <button class="btn block" type="submit" id="submit-btn">Activate &amp; log in</button>
+    </form>
+    <p class="small" style="margin-top:1rem">No key yet? <a href="/index.html#pricing">See pricing</a> and buy one on WhatsApp — we send the key there after payment.</p>
+  </div>
+</main>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var form = document.getElementById('login-form');
+  var keyInput = document.getElementById('key');
+  var labelInput = document.getElementById('device_label');
+  var errorBox = document.getElementById('error');
+  var successBox = document.getElementById('success');
+  var submitBtn = document.getElementById('submit-btn');
+
+  // Normalise the key as the user types: uppercase, alphanumerics, dash every 4 chars.
+  keyInput.addEventListener('input', function () {
+    var raw = keyInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    keyInput.value = raw.replace(/(.{4})(?=.)/g, '$1-');
+  });
+
+  function friendlyError(code) {
+    switch (code) {
+      case 'LICENCE_SUSPENDED':
+        return 'This licence has been suspended. Please contact us on WhatsApp (+92 311 5254009).';
+      case 'LICENCE_REVOKED':
+        return 'This licence has been revoked. Please contact us on WhatsApp (+92 311 5254009).';
+      case 'LICENCE_EXPIRED':
+        return 'This licence has expired. Renew it on WhatsApp to keep using RiseScope.';
+      case 'DEVICE_LIMIT_REACHED':
+        return 'This licence is already active on the maximum number of devices (2). Log out on another device first, or contact us on WhatsApp.';
+      case 'LICENCE_NOT_FOUND':
+      case 'INVALID_KEY':
+        return 'That licence key was not recognised. Check it and try again — or ask us on WhatsApp to re-send it.';
+      case 'UNAUTHORIZED':
+        return 'That licence key was not recognised. Check it and try again.';
+      default:
+        return code || 'Activation failed. Please try again.';
+    }
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    RiseScope.hideError(errorBox);
+    successBox.classList.remove('show');
+    var key = keyInput.value.trim().toUpperCase();
+    if (!key) {
+      RiseScope.showError(errorBox, 'Please enter your licence key.');
+      keyInput.focus();
+      return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Activating…';
+    RiseScope.api('/api/auth/activate', {
+      method: 'POST',
+      body: {
+        key: key,
+        device_id: RiseScope.getDeviceId(),
+        device_label: labelInput.value.trim() || undefined
+      }
+    }).then(function (data) {
+      successBox.textContent = 'Licence activated. Taking you to your dashboard…';
+      successBox.classList.add('show');
+      window.location.href = '/app.html';
+    }).catch(function (err) {
+      RiseScope.showError(errorBox, friendlyError(err.message));
+    }).then(function () {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Activate & log in';
+    });
+  });
+
+  // Already logged in? Skip straight to the dashboard.
+  RiseScope.api('/api/auth/me').then(function () {
+    window.location.href = '/app.html';
+  }).catch(function () { /* not logged in — stay on this page */ });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — RiseScope</title>
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+  .key-box{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;font-weight:800;letter-spacing:.05em;color:var(--green);word-break:break-all}
+  .pill{display:inline-block;font-weight:700;font-size:.82rem;padding:.15rem .6rem;border-radius:999px;white-space:nowrap}
+  .pill.active{background:var(--green-soft);color:var(--green)}
+  .pill.suspended{background:rgba(245,158,11,.15);color:var(--amber)}
+  .pill.revoked{background:rgba(239,68,68,.15);color:var(--red)}
+  .row-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/admin.html">Rise<span>Scope</span> Admin</a>
+    <nav class="nav">
+      <a href="/index.html">Site</a>
+      <a href="#" id="logout-link" class="hidden">Log out</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1 style="margin-bottom:1rem">Admin panel</h1>
+  <div class="error" id="error" role="alert"></div>
+  <div class="success" id="success" role="status"></div>
+
+  <!-- Shown when there is no admin session -->
+  <section id="login-view" class="hidden">
+    <div class="panel narrow" style="margin:0 auto">
+      <h2>Admin login</h2>
+      <p class="sub">Sign in to manage licences, plans and stats.</p>
+      <form id="login-form">
+        <div class="field"><label for="login-username">Admin email</label>
+          <input id="login-username" name="username" type="email" autocomplete="username" placeholder="zameerkhantest786@gmail.com" required></div>
+        <div class="field"><label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required></div>
+        <button class="btn block" type="submit">Log in</button>
+      </form>
+      <p class="small" style="margin-top:1rem">
+        <a href="#" id="show-setup">First run? Set up the admin account</a>
+      </p>
+    </div>
+
+    <div class="panel narrow hidden" id="setup-panel" style="margin:1.25rem auto 0">
+      <h2>First-run setup</h2>
+      <p class="sub">Create the first (and only) admin account. This works only
+        while no admin account exists yet — after that, use the login form above.</p>
+      <form id="setup-form">
+        <div class="field"><label for="setup-username">Admin email</label>
+          <input id="setup-username" name="username" type="email" autocomplete="username" placeholder="zameerkhantest786@gmail.com" required></div>
+        <div class="field"><label for="setup-password">Password</label>
+          <input id="setup-password" name="password" type="password" autocomplete="new-password"
+            minlength="8" required>
+          <div class="hint">At least 8 characters.</div></div>
+        <button class="btn block" type="submit">Create admin account</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Shown after login -->
+  <section id="admin-view" class="hidden">
+    <p class="panel" style="padding:.7rem 1rem">Admin contact — WhatsApp <a href="https://wa.me/923115254009">03115254009</a> · Email <a href="mailto:zameerkhantest786@gmail.com">zameerkhantest786@gmail.com</a></p>
+    <div class="grid cols-4" id="stats" style="margin-bottom:1.25rem">
+      <div class="panel stat"><div class="num" id="stat-total">—</div><div class="lbl">Licences total</div></div>
+      <div class="panel stat"><div class="num" id="stat-active">—</div><div class="lbl">Licences active</div></div>
+      <div class="panel stat"><div class="num" id="stat-units">—</div><div class="lbl">Units used this month</div></div>
+      <div class="panel stat"><div class="num" id="stat-jobs">—</div><div class="lbl">Jobs total</div></div>
+      <div class="panel stat"><div class="num" id="stat-revenue">—</div><div class="lbl">Revenue (estimate)</div></div>
+    </div>
+    <p class="small muted" style="margin:-0.75rem 0 1.25rem">Revenue is an estimate:
+      the sum of the current plan prices of all non-revoked licences, not actual payments received.</p>
+
+    <div class="panel hidden" id="new-key-panel">
+      <h2>New licence created — save this key now</h2>
+      <p class="sub">This key is shown <b>once</b>. Copy it and send it to the buyer.
+        It will not be shown again like this.</p>
+      <p class="key-box" id="new-key"></p>
+      <p style="margin-top:.75rem"><button class="btn" id="copy-key" type="button">Copy key</button></p>
+    </div>
+
+    <div class="panel">
+      <h2>Create licence</h2>
+      <form id="create-form">
+        <div class="form-row">
+          <div class="field"><label for="f-buyer">Buyer name</label>
+            <input id="f-buyer" required></div>
+          <div class="field"><label for="f-contact">Buyer contact (email / phone)</label>
+            <input id="f-contact" placeholder="optional"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label for="f-plan">Plan</label>
+            <select id="f-plan" required></select></div>
+          <div class="field"><label for="f-devices">Device limit</label>
+            <input id="f-devices" type="number" min="1" max="20" value="2" required></div>
+          <div class="field"><label for="f-expiry">Expires in</label>
+            <select id="f-expiry">
+              <option value="30d" selected>30 days</option>
+              <option value="90d">90 days</option>
+              <option value="160d">160 days</option>
+              <option value="lifetime">Lifetime (never expires)</option>
+            </select></div>
+        </div>
+        <div class="field"><label for="f-note">Note (optional)</label>
+          <input id="f-note" placeholder="e.g. paid via bank transfer"></div>
+        <button class="btn" type="submit">Create licence</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Licences</h2>
+      <p class="sub">Block / unblock take effect immediately — a blocked
+        licence cannot activate or run research. Revoked licences cannot be restored.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Key</th><th>Buyer</th><th>Plan</th><th>Status</th>
+            <th class="num">Units used / left</th><th>Expiry</th><th>Devices</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="licences-body"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Plans</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th class="num">Price (PKR)</th>
+            <th class="num">Units / month</th><th class="num">Max channels</th><th>Billing</th><th>Active</th></tr></thead>
+          <tbody id="plans-body"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <h3 style="margin-top:1.25rem">Create / update plan</h3>
+      <p class="sub">To update a plan, enter its existing ID (e.g. <kbd>starter</kbd>);
+        leave the ID blank to create a new plan.</p>
+      <form id="plan-form">
+        <div class="form-row">
+          <div class="field"><label for="p-id">Plan ID (blank = new)</label>
+            <input id="p-id" placeholder="e.g. starter"></div>
+          <div class="field"><label for="p-name">Name</label>
+            <input id="p-name" required placeholder="e.g. Starter"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label for="p-price">Price (PKR)</label>
+            <input id="p-price" type="number" min="0" step="1" value="1500" required></div>
+          <div class="field"><label for="p-units">Units / month</label>
+            <input id="p-units" type="number" min="0" step="1" value="30000" required></div>
+          <div class="field"><label for="p-max">Max channels</label>
+            <input id="p-max" type="number" min="1" step="1" value="10" required></div>
+          <div class="field"><label for="p-billing">Billing</label>
+            <select id="p-billing"><option value="monthly" selected>Monthly</option><option value="lifetime">Lifetime</option></select></div>
+        </div>
+        <button class="btn secondary" type="submit">Save plan</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>Developed by Umar Army</footer>
+
+<script src="/assets/admin.js"></script>
+</body>
+</html>

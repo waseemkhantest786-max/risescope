@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results — RiseScope</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/app.html">Rise<span>Scope</span></a>
+    <span class="badge hidden" data-demo-badge>Demo data</span>
+    <nav class="nav">
+      <a href="/app.html" data-page="app.html">Dashboard</a>
+      <a href="/research.html" data-page="research.html">New Research</a>
+      <a href="/jobs.html" data-page="jobs.html">Jobs</a>
+      <a href="/licence.html" data-page="licence.html">My licence</a>
+      <a href="#" data-logout>Log out</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
+    <h1 style="margin:0" id="title">Results</h1>
+    <span class="badge hidden" data-demo-badge style="margin-left:.25rem">Demo data</span>
+    <button class="btn" id="export-btn" style="margin-left:auto" type="button">Export CSV</button>
+  </div>
+  <p class="muted" id="job-meta"></p>
+  <div class="error" id="error" role="alert"></div>
+
+  <div class="panel">
+    <div class="table-wrap">
+      <table id="results-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-sort="name">Channel</th>
+            <th class="sortable" data-sort="handle">Handle</th>
+            <th class="sortable num" data-sort="subs">Subscribers</th>
+            <th class="sortable num" data-sort="posts_per_week">Posts / week</th>
+            <th class="sortable num" data-sort="avg_views">Avg views</th>
+            <th class="sortable num" data-sort="growth_30d">Growth 30d</th>
+            <th class="sortable num" data-sort="score">Quality score</th>
+            <th class="sortable" data-sort="fb_status">Facebook</th>
+            <th class="sortable" data-sort="last_video_at">Last video</th>
+          </tr>
+        </thead>
+        <tbody id="results-body"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="small muted" style="margin-top:.8rem">Click a column header to sort. Click a score to see its 4 components (Consistency, Velocity, Engagement, Freshness).</p>
+  </div>
+  <p><a href="/jobs.html">← Back to Jobs</a></p>
+</main>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var jobId = params.get('job');
+  var errorBox = document.getElementById('error');
+  var body = document.getElementById('results-body');
+  var titleEl = document.getElementById('title');
+  var metaEl = document.getElementById('job-meta');
+  var rows = [];
+  var sortKey = 'score';
+  var sortDir = -1; // score desc by default
+  var expanded = {};
+
+  function scoreClass(score) {
+    if (score >= 70) return '';
+    if (score >= 45) return ' mid';
+    return ' low';
+  }
+
+  function scoreDetail(r) {
+    return '<div class="score-detail">' +
+      'Consistency <b>' + RiseScope.esc(r.score_consistency) + '</b>/30 · ' +
+      'Velocity <b>' + RiseScope.esc(r.score_velocity) + '</b>/30 · ' +
+      'Engagement <b>' + RiseScope.esc(r.score_engagement) + '</b>/25 · ' +
+      'Freshness <b>' + RiseScope.esc(r.score_freshness) + '</b>/15</div>';
+  }
+
+  function render() {
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="9" class="empty">No channels passed the daily-creator gate for this job.</td></tr>';
+      return;
+    }
+    var sorted = rows.slice().sort(function (a, b) {
+      var av = a[sortKey], bv = b[sortKey];
+      if (av === null || av === undefined) av = '';
+      if (bv === null || bv === undefined) bv = '';
+      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * sortDir;
+      return String(av).localeCompare(String(bv)) * sortDir;
+    });
+    body.innerHTML = sorted.map(function (r) {
+      var name = r.url
+        ? '<a href="' + RiseScope.esc(r.url) + '" target="_blank" rel="noopener">' + RiseScope.esc(r.name) + '</a>'
+        : RiseScope.esc(r.name);
+      var detail = expanded[r.id || r.channel_id]
+        ? scoreDetail(r)
+        : '';
+      return '<tr><td>' + name + '</td>' +
+        '<td>' + RiseScope.esc(r.handle || '—') + '</td>' +
+        '<td class="num">' + RiseScope.fmtNum(r.subs) + '</td>' +
+        '<td class="num">' + (r.posts_per_week !== undefined ? Number(r.posts_per_week).toFixed(1) : '—') + '</td>' +
+        '<td class="num">' + RiseScope.fmtNum(r.avg_views) + '</td>' +
+        '<td class="num">+' + RiseScope.fmtNum(r.growth_30d) + '</td>' +
+        '<td class="num"><span class="score-pill' + scoreClass(r.score) + '" data-score-id="' + RiseScope.esc(r.id || r.channel_id) + '" title="Click to see score components">' + RiseScope.esc(r.score) + '</span>' + detail + '</td>' +
+        '<td>' + RiseScope.esc(r.fb_status || '—') + '</td>' +
+        '<td>' + RiseScope.fmtDate(r.last_video_at) + '</td></tr>';
+    }).join('');
+    body.querySelectorAll('[data-score-id]').forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        var id = pill.getAttribute('data-score-id');
+        expanded[id] = !expanded[id];
+        render();
+      });
+    });
+  }
+
+  document.querySelectorAll('th.sortable').forEach(function (th) {
+    th.addEventListener('click', function () {
+      var key = th.getAttribute('data-sort');
+      if (sortKey === key) sortDir = -sortDir;
+      else { sortKey = key; sortDir = (key === 'name' || key === 'handle' || key === 'fb_status') ? 1 : -1; }
+      render();
+    });
+  });
+
+  document.getElementById('export-btn').addEventListener('click', function () {
+    if (!jobId) return;
+    // CSV download: plain navigation with credentials so the cookie is sent.
+    window.location.href = '/api/jobs/' + encodeURIComponent(jobId) + '/export';
+  });
+
+  if (!jobId) {
+    RiseScope.showError(errorBox, 'No job selected. Pick a job from the Jobs page.');
+    body.innerHTML = '<tr><td colspan="9" class="empty">No job selected.</td></tr>';
+    return;
+  }
+
+  RiseScope.requireAuth().then(function () {
+    return RiseScope.api('/api/jobs/' + encodeURIComponent(jobId));
+  }).then(function (job) {
+    var j = job.job || job;
+    titleEl.textContent = 'Results — ' + (j.topic || ('Job #' + jobId));
+    metaEl.textContent = 'Job #' + jobId + ' · ' + (j.status || '') +
+      (j.channels_found !== undefined ? ' · ' + j.channels_found + ' channels found' : '') +
+      (j.units_cost !== undefined ? ' · ' + j.units_cost + ' units' : '') +
+      (j.created_at ? ' · ' + RiseScope.fmtDate(j.created_at) : '');
+    return RiseScope.api('/api/jobs/' + encodeURIComponent(jobId) + '/results');
+  }).then(function (data) {
+    rows = Array.isArray(data) ? data : (data.results || []);
+    var demo = rows.some(function (r) { return r.source === 'demo'; });
+    if (demo) {
+      document.querySelectorAll('[data-demo-badge]').forEach(function (b) {
+        b.classList.remove('hidden');
+        b.textContent = 'Demo data';
+      });
+    }
+    render();
+  }).catch(function (err) {
+    if (err.status !== 401) {
+      RiseScope.showError(errorBox, 'Could not load results: ' + (err.message || 'unknown error'));
+      body.innerHTML = '<tr><td colspan="9" class="empty">Results could not be loaded.</td></tr>';
+    }
+  });
+})();
+</script>
+</body>
+</html>

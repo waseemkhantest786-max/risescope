@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jobs — RiseScope</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/app.html">Rise<span>Scope</span></a>
+    <span class="badge hidden" data-demo-badge>Demo data</span>
+    <nav class="nav">
+      <a href="/app.html" data-page="app.html">Dashboard</a>
+      <a href="/research.html" data-page="research.html">New Research</a>
+      <a href="/jobs.html" data-page="jobs.html">Jobs</a>
+      <a href="/licence.html" data-page="licence.html">My licence</a>
+      <a href="#" data-logout>Log out</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
+    <h1 style="margin:0">Jobs</h1>
+    <a class="btn" href="/research.html" style="margin-left:auto">+ New Research</a>
+  </div>
+  <div class="error" id="error" role="alert"></div>
+  <p class="muted small" id="poll-note" style="margin-bottom:.8rem">Running jobs refresh automatically every few seconds.</p>
+
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Topic</th><th>Status</th><th>Progress</th><th class="num">Channels found</th><th class="num">Units cost</th><th>Created</th><th></th></tr>
+        </thead>
+        <tbody id="jobs-body"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var errorBox = document.getElementById('error');
+  var jobsBody = document.getElementById('jobs-body');
+  var pollTimer = null;
+
+  function statusPill(status) {
+    return '<span class="status ' + RiseScope.esc(status || '') + '">' + RiseScope.esc(status || '—') + '</span>';
+  }
+
+  function render(jobs) {
+    if (!jobs.length) {
+      jobsBody.innerHTML = '<tr><td colspan="7" class="empty">No jobs yet — <a href="/research.html">start your first research</a>.</td></tr>';
+      return false;
+    }
+    var anyRunning = false;
+    jobsBody.innerHTML = jobs.map(function (j) {
+      if (j.status === 'running') anyRunning = true;
+      var progress = Math.max(0, Math.min(100, Number(j.progress || 0)));
+      var action = '';
+      if (j.status === 'done') action = '<a href="/results.html?job=' + encodeURIComponent(j.id) + '">Results →</a>';
+      else if (j.status === 'failed') action = '<span class="muted small">' + RiseScope.esc(j.error || 'Failed') + '</span>';
+      else action = '<span class="muted small">Running…</span>';
+      return '<tr><td>' + RiseScope.esc(j.topic) + '</td><td>' + statusPill(j.status) + '</td>' +
+        '<td><div class="progress"><i style="width:' + progress + '%"></i></div><span class="small muted">' + progress + '%</span></td>' +
+        '<td class="num">' + RiseScope.fmtNum(j.channels_found) + '</td>' +
+        '<td class="num">' + RiseScope.fmtNum(j.units_cost) + '</td>' +
+        '<td>' + RiseScope.fmtDate(j.created_at) + '</td><td>' + action + '</td></tr>';
+    }).join('');
+    return anyRunning;
+  }
+
+  function load() {
+    return RiseScope.api('/api/jobs').then(function (data) {
+      var jobs = Array.isArray(data) ? data : (data.jobs || []);
+      var anyRunning = render(jobs);
+      // Poll only while something is still running.
+      clearTimeout(pollTimer);
+      if (anyRunning) pollTimer = setTimeout(load, 3000);
+      return anyRunning;
+    }).catch(function (err) {
+      if (err.status !== 401) RiseScope.showError(errorBox, 'Could not load jobs: ' + (err.message || 'unknown error'));
+    });
+  }
+
+  RiseScope.requireAuth().then(load).catch(function () { /* requireAuth redirects on 401 */ });
+  window.addEventListener('beforeunload', function () { clearTimeout(pollTimer); });
+})();
+</script>
+</body>
+</html>
