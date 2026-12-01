@@ -46,10 +46,10 @@ const execFileAsync = promisify(execFile);
 const API = 'https://www.googleapis.com/youtube/v3';
 const HELPER = process.env.YOUTUBE_HELPER
   || path.join(__dirname, '..', '..', 'custom-connectors', 'custom.youtube-data-api', 'bin', 'yt.py');
-// YouTube-phase parallelism (v1.2.0, 2 Dec 2026 — owner: "search data 4-8
-// seconds main found ho"): 12 channels fetch at once (I/O-bound, no extra
-// quota — YouTube bills per call, not per second).
-const CHANNEL_CONCURRENCY = 12;
+// YouTube-phase parallelism (v1.2.1, 2 Dec 2026 — owner: "speed barahao"):
+// 20 channels fetch at once (I/O-bound, no extra quota — YouTube bills
+// per call, not per second). A 5-channel job now finishes in ~3-4s.
+const CHANNEL_CONCURRENCY = 20;
 
 /** Sync probe for engine selection: true when a credential answers. */
 function probe() {
@@ -263,23 +263,18 @@ async function run(db, job, params, onProgress) {
         last_video_at: lastVideoAt || null,
         is_shorts_heavy: isShortsHeavy,
       };
-      // Facebook + photo cross-check starts NOW, while the other channels'
-      // YouTube fetching still runs — true parallel YT+FB research.
+      // Facebook check input, carried to step 4 — the check itself starts
+      // ONLY for finalists (v1.2.1): starting it here for every channel
+      // clogged the serialised FB queue with ~40 checks nobody needed, so
+      // the finalists' FB statuses took 10+ minutes to fill in.
       if (checkFacebook) {
-        out._fbPromise = checkChannel(
-          {
-            name: out.name,
-            handle: out.handle,
-            description: ch.snippet.description || '',
-            avatarUrl,
-            topVideoTitles,
-          },
-          { mode }
-        ).catch((e) => ({
-          fb_status: 'Error',
-          fb_detail: `FB check failed: ${e.message}`,
-          photo_match: 'unavailable: FB check failed',
-        }));
+        out._fbChannel = {
+          name: out.name,
+          handle: out.handle,
+          description: ch.snippet.description || '',
+          avatarUrl,
+          topVideoTitles,
+        };
       } else {
         out.fb_detail = 'Facebook check was off for this research';
         out.photo_match = 'unavailable: Facebook check off';
@@ -302,21 +297,26 @@ async function run(db, job, params, onProgress) {
   //    2 Dec 2026 — owner: "search data 4-8 seconds main found ho"): the FB
   //    queue is serialised, so awaiting it held the job at 85% for minutes
   //    (the Ai Cartoon job, 2 Dec). The job now completes as soon as the
-  //    YouTube data is ready (~4-8s) with fb_status 'Checking…';
+  //    YouTube data is ready (~3-4s) with fb_status 'Checking…';
   //    research.js fills each row's FB fields in when its check settles.
-  //    Channels that did not make the cut still had their checks started;
-  //    their promises settle harmlessly in the background (results are
-  //    discarded with the channel).
+  //    v1.2.1: checks start ONLY for the finalists — starting one per
+  //    channel clogged the queue with ~40 unneeded checks and the
+  //    finalists' statuses took 10+ minutes to fill in.
   const fbPending = [];
   if (checkFacebook) {
     for (const r of finalists) {
-      if (r._fbPromise) fbPending.push({ channel_id: r.channel_id, promise: r._fbPromise });
+      const p = checkChannel(r._fbChannel, { mode }).catch((e) => ({
+        fb_status: 'Error',
+        fb_detail: `FB check failed: ${e.message}`,
+        photo_match: 'unavailable: FB check failed',
+      }));
+      fbPending.push({ channel_id: r.channel_id, promise: p });
     }
   }
 
   progress(100);
   const results = finalists.map((r) => {
-    const { _fbPromise, ...pub } = r;
+    const { _fbChannel, ...pub } = r;
     return pub;
   });
   return { results, unitsCost: units, fbPending };
