@@ -53,7 +53,7 @@ app.use((req, res, next) => {
 
 // ---- Public ----
 app.get('/api/status', (req, res) => {
-  res.json({ engine: engineIndex.name, version: '1.1.0' });
+  res.json({ engine: engineIndex.name, version: '1.2.0' });
 });
 
 app.get('/api/plans', (req, res) => {

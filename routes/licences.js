@@ -16,7 +16,7 @@ const { listLicences, getLicence, createLicence, updateLicence, deleteLicence } 
 const router = express.Router();
 router.use(adminAuth);
 
-const EXPIRES_IN = ['30d', '90d', '160d', 'lifetime'];
+const EXPIRES_IN = ['30d', '90d', '180d', 'lifetime'];
 
 // GET /api/admin/licences — all licences with plan name, newest first.
 router.get('/admin/licences', (req, res) => {
@@ -39,7 +39,7 @@ router.post('/admin/licences', (req, res) => {
     if (!EXPIRES_IN.includes(expiresIn)) {
       return res.status(400).json({
         error: 'INVALID_EXPIRES_IN',
-        message: "expires_in must be one of '30d', '90d', '160d', 'lifetime'",
+        message: "expires_in must be one of '30d', '90d', '180d', 'lifetime'",
       });
     }
     if (!b.plan_id) {

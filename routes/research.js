@@ -71,15 +71,17 @@ function insertResults(jobId, results) {
     `INSERT INTO results (job_id, channel_id, name, handle, url, subs, country, language,
        posts_14d, posts_per_week, avg_views, growth_30d, score,
        score_consistency, score_velocity, score_engagement, score_freshness,
-       fb_status, fb_detail, photo_match, last_video_at, is_shorts_heavy)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+       fb_status, fb_detail, photo_match, last_video_at, is_shorts_heavy,
+       total_videos, total_views, shorts_count, long_count, channel_created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   );
   for (const r of results) {
     ins.run(jobId, r.channel_id, r.name, r.handle || null, r.url || null,
       r.subs, r.country || null, r.language || null,
       r.posts_14d, r.posts_per_week, r.avg_views, r.growth_30d, r.score,
       r.score_consistency, r.score_velocity, r.score_engagement, r.score_freshness,
-      r.fb_status, r.fb_detail || null, r.photo_match || null, r.last_video_at || null, r.is_shorts_heavy ? 1 : 0);
+      r.fb_status, r.fb_detail || null, r.photo_match || null, r.last_video_at || null, r.is_shorts_heavy ? 1 : 0,
+      r.total_videos || 0, r.total_views || 0, r.shorts_count || 0, r.long_count || 0, r.channel_created_at || null);
   }
 }
 
@@ -89,7 +91,7 @@ async function runJobAsync(jobId, params, unitsEstimate) {
   };
   try {
     const jobObj = { id: jobId, units_estimate: unitsEstimate };
-    const { results, unitsCost } = await engineIndex.run(db, jobObj, params, setProgress);
+    const { results, unitsCost, fbPending } = await engineIndex.run(db, jobObj, params, setProgress);
     const cost = Number(unitsCost) || 0;
     insertResults(jobId, results);
     const now = new Date().toISOString();
@@ -103,6 +105,20 @@ async function runJobAsync(jobId, params, unitsEstimate) {
       db.prepare('UPDATE licences SET units_used = units_used + ? WHERE key = ?').run(cost, lic.key);
       db.prepare('INSERT INTO usage_log (licence_key, job_id, units, created_at) VALUES (?,?,?,?)')
         .run(lic.key, jobId, cost, now);
+    }
+    // FB checks finish in the BACKGROUND (v1.2.0 — the job is already done
+    // at ~4-8s; the FB queue is serialised and slow). Each settled check
+    // fills its row's FB fields in; failures are swallowed — the YouTube
+    // data is complete either way.
+    for (const p of fbPending || []) {
+      p.promise.then((v) => {
+        try {
+          db.prepare(
+            `UPDATE results SET fb_status=?, fb_detail=?, photo_match=?
+             WHERE job_id=? AND channel_id=?`
+          ).run(v.fb_status, v.fb_detail || '', v.photo_match || '', jobId, p.channel_id);
+        } catch { /* row gone / DB closed — nothing to do */ }
+      }).catch(() => {});
     }
   } catch (err) {
     const now = new Date().toISOString();
@@ -174,6 +190,29 @@ router.get('/jobs', buyerAuth, (req, res) => {
   return res.json({ jobs: rows });
 });
 
+// Clear history (owner order, 2 Dec 2026 — app "Clear history" button):
+// deletes ALL of the licence's jobs + their results. Usage log (billing
+// records) is kept. Results are deleted first (FK to jobs).
+router.delete('/jobs', buyerAuth, (req, res) => {
+  const ids = db.prepare('SELECT id FROM jobs WHERE licence_key = ?')
+    .all(req.licence.key).map((r) => r.id);
+  if (ids.length > 0) {
+    const marks = ids.map(() => '?').join(',');
+    db.prepare(`DELETE FROM results WHERE job_id IN (${marks})`).run(...ids);
+  }
+  const info = db.prepare('DELETE FROM jobs WHERE licence_key = ?').run(req.licence.key);
+  return res.json({ deleted_jobs: info.changes });
+});
+
+// Delete ONE job (+ its results).
+router.delete('/jobs/:id', buyerAuth, (req, res) => {
+  const job = loadJobForLicence(req, req.params.id);
+  if (!job) return res.status(404).json({ error: 'JOB_NOT_FOUND', message: 'Job not found' });
+  db.prepare('DELETE FROM results WHERE job_id = ?').run(job.id);
+  db.prepare('DELETE FROM jobs WHERE id = ?').run(job.id);
+  return res.json({ deleted_jobs: 1 });
+});
+
 router.get('/jobs/:id', buyerAuth, (req, res) => {
   const job = loadJobForLicence(req, req.params.id);
   if (!job) return res.status(404).json({ error: 'JOB_NOT_FOUND', message: 'Job not found' });
@@ -211,7 +250,8 @@ router.get('/jobs/:id/export', buyerAuth, (req, res) => {
     'posts_per_week', 'avg_views', 'growth_30d', 'score', 'score_consistency',
     'score_velocity', 'score_engagement', 'score_freshness', 'fb_status',
     'fb_detail', 'photo_match',
-    'last_video_at', 'is_shorts_heavy'];
+    'last_video_at', 'is_shorts_heavy', 'total_videos', 'total_views',
+    'shorts_count', 'long_count', 'channel_created_at'];
   const lines = [cols.join(',')];
   for (const r of rows) lines.push(cols.map((c) => csvEscape(r[c])).join(','));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
