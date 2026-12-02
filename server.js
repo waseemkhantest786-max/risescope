@@ -20,6 +20,11 @@ const adminSetupLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 5 });
 
 init();
 
+// Admin seed from env (owner order, 2 Dec 2026): free-tier Render wipes
+// SQLite on every restart, so a form-created admin vanishes. Seeding from
+// RISESCOPE_ADMIN_EMAIL + RISESCOPE_ADMIN_PASSWORD re-creates it on boot.
+auth.seedAdminFromEnv();
+
 // Jobs left 'running' by a previous process (crash/restart) can never finish:
 // mark them failed so they don't hang in the UI forever. No units were deducted.
 db.prepare(
@@ -53,7 +58,7 @@ app.use((req, res, next) => {
 
 // ---- Public ----
 app.get('/api/status', (req, res) => {
-  res.json({ engine: engineIndex.name, version: '1.2.4' });
+  res.json({ engine: engineIndex.name, version: '1.2.5' });
 });
 
 app.get('/api/plans', (req, res) => {
