@@ -33,13 +33,17 @@
  * Same gate + same lib/score.js as the demo engine, same result shape,
  * plus fb_detail + photo_match per result.
  *
- * NOTE: the API gives no 30-day subscriber-growth figure, so growth_30d is 0
- * (velocity scores 0) until a growth source is added.
+ * NOTE (v1.2.4): the API gives no 30-day subscriber-growth figure, so
+ * velocity comes from channel_snapshots (lib/db.js) — each scored
+ * channel's subs are snapshotted, and the next sighting measures real
+ * growth against its oldest snapshot, scaled to 30 days. First sighting
+ * still scores velocity 0.
  */
 const { execFile, execFileSync } = require('node:child_process');
 const { promisify } = require('node:util');
 const path = require('node:path');
 const { scoreChannel } = require('../lib/score');
+const { getGrowth30d, saveSnapshot } = require('../lib/db');
 const { checkChannel } = require('./fbcheck');
 
 const execFileAsync = promisify(execFile);
@@ -232,8 +236,15 @@ async function run(db, job, params, onProgress) {
       if (videoType === 'shorts' && !isShortsHeavy) { bump(); return null; }
       if (videoType === 'long' && isShortsHeavy) { bump(); return null; }
 
+      // Velocity (v1.2.4): real 30-day growth from earlier snapshots of this
+      // channel — 0 on first sighting (nothing to compare against yet).
+      // Read growth BEFORE saving today's snapshot, or the channel would
+      // compare against itself.
+      const growth30d = getGrowth30d(ch.id, subs);
+      saveSnapshot(ch.id, subs);
+      if (growth30d > 0) console.log('[youtube] velocity', ch.id, 'growth30d', growth30d);
       const s = scoreChannel({
-        posts14d, postsPerWeek, subs, growth30d: 0, avgViews,
+        posts14d, postsPerWeek, subs, growth30d, avgViews,
         lastVideoAgeDays, likesRate,
       });
       const handle = (ch.snippet.customUrl || '').replace(/^@/, '');
@@ -253,7 +264,7 @@ async function run(db, job, params, onProgress) {
         posts_14d: posts14d,
         posts_per_week: postsPerWeek,
         avg_views: avgViews,
-        growth_30d: 0,
+        growth_30d: growth30d,
         total_videos: Number(ch.statistics && ch.statistics.videoCount) || 0,
         total_views: Number(ch.statistics && ch.statistics.viewCount) || 0,
         shorts_count: shortsCount,
