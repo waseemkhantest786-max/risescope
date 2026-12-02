@@ -184,6 +184,12 @@ async function run(db, job, params, onProgress) {
       }
       const language = (ch.snippet && ch.snippet.defaultLanguage) || '';
       if (languageFilter && language !== languageFilter) { bump(); return null; }
+      // Owner order (2 Dec 2026): only channels created 2024–2026 appear
+      // in results — channels made before 2024 are excluded. Checked here,
+      // before the playlist fetch, so old channels cost no extra units.
+      const createdAt = ch.snippet && ch.snippet.publishedAt;
+      const createdYear = createdAt ? new Date(createdAt).getUTCFullYear() : 0;
+      if (createdYear < 2024 || createdYear > 2026) { bump(); return null; }
       const uploads = ch.contentDetails && ch.contentDetails.relatedPlaylists
         && ch.contentDetails.relatedPlaylists.uploads;
       if (!uploads) { bump(); return null; }
@@ -240,6 +246,7 @@ async function run(db, job, params, onProgress) {
         name: ch.snippet.title,
         handle: handle ? '@' + handle : '',
         url: `https://www.youtube.com/channel/${ch.id}`,
+        avatar_url: avatarUrl || null,
         subs,
         country,
         language,

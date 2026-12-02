@@ -72,8 +72,9 @@ function insertResults(jobId, results) {
        posts_14d, posts_per_week, avg_views, growth_30d, score,
        score_consistency, score_velocity, score_engagement, score_freshness,
        fb_status, fb_detail, photo_match, last_video_at, is_shorts_heavy,
-       total_videos, total_views, shorts_count, long_count, channel_created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+       total_videos, total_views, shorts_count, long_count, channel_created_at,
+       avatar_url)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   );
   for (const r of results) {
     ins.run(jobId, r.channel_id, r.name, r.handle || null, r.url || null,
@@ -81,7 +82,8 @@ function insertResults(jobId, results) {
       r.posts_14d, r.posts_per_week, r.avg_views, r.growth_30d, r.score,
       r.score_consistency, r.score_velocity, r.score_engagement, r.score_freshness,
       r.fb_status, r.fb_detail || null, r.photo_match || null, r.last_video_at || null, r.is_shorts_heavy ? 1 : 0,
-      r.total_videos || 0, r.total_views || 0, r.shorts_count || 0, r.long_count || 0, r.channel_created_at || null);
+      r.total_videos || 0, r.total_views || 0, r.shorts_count || 0, r.long_count || 0, r.channel_created_at || null,
+      r.avatar_url || null);
   }
 }
 
@@ -251,7 +253,7 @@ router.get('/jobs/:id/export', buyerAuth, (req, res) => {
     'score_velocity', 'score_engagement', 'score_freshness', 'fb_status',
     'fb_detail', 'photo_match',
     'last_video_at', 'is_shorts_heavy', 'total_videos', 'total_views',
-    'shorts_count', 'long_count', 'channel_created_at'];
+    'shorts_count', 'long_count', 'channel_created_at', 'avatar_url'];
   const lines = [cols.join(',')];
   for (const r of rows) lines.push(cols.map((c) => csvEscape(r[c])).join(','));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
